@@ -138,6 +138,12 @@ a{color:var(--p);text-decoration:none} a:hover{text-decoration:underline}
 .rc-meta{font-size:11.5px;color:var(--mt);margin-top:2px}
 /* toast */
 .toast{position:fixed;bottom:20px;right:20px;z-index:500;background:var(--tx);color:#fff;padding:10px 16px;border-radius:var(--r);font-size:13px;box-shadow:var(--shm);display:flex;align-items:center;gap:8px}
+/* info buttons */
+.info-btn{width:20px;height:20px;flex-shrink:0;border-radius:50%;border:1px solid var(--bd);background:var(--sf);color:var(--mt);font:italic 700 12px Georgia,serif;cursor:pointer;margin-left:8px;line-height:1}
+.info-btn:hover,.info-btn[aria-expanded=true]{border-color:var(--p);color:var(--p)}
+.stat-card>.info-btn{position:absolute;top:12px;right:12px}
+.w-title .info-btn{vertical-align:middle}
+#infoPop{position:absolute;z-index:600;display:none;width:260px;padding:10px 12px;background:#1e293b;color:#fff;border-radius:8px;font-size:12.5px;line-height:1.5;box-shadow:var(--shm)}
 </style>
 </head>
 <body>
@@ -433,6 +439,9 @@ a{color:var(--p);text-decoration:none} a:hover{text-decoration:underline}
   <span id="toastMsg"></span>
 </div>
 
+<!-- Info popup -->
+<div id="infoPop" role="tooltip"></div>
+
 <script>
 'use strict';
 
@@ -684,6 +693,92 @@ document.addEventListener('DOMContentLoaded', () => {
   renderDriveFiles();
   renderHealth();
 });
+</script>
+
+<!-- Info-button injection — runs after all widgets are rendered -->
+<script>
+(() => {
+  const INFO = {
+    // ── Stat cards ───────────────────────────────────────────────
+    'Total Articles':
+      'All documents registered in the CMS, including both published articles and drafts.',
+    'Published':
+      'Articles currently live in the Knowledge Portal and visible to end users.',
+    'Categories':
+      'Top-level categories in the content hierarchy. Subcategories are grouped beneath them.',
+    'Unmapped Articles':
+      'Registered articles not yet assigned to any category. They will not appear in the Knowledge Portal until mapped.',
+    // ── Widget headers ───────────────────────────────────────────
+    'Latest Update':
+      'The most recently modified registered document, fetched live from the Drive API.',
+    'Recent Changes':
+      'The last 8 document edits and creations pulled from the Drive Activity API.',
+    'Content Health':
+      'A summary of issues from the last health check: Errors require immediate action, Warnings are advisory, Info items are for review.',
+    'Content Activity Trends':
+      'Number of distinct documents modified per day based on Drive API modifiedTime. Weekends typically show no activity.',
+    'Recent Activity':
+      'A merged feed of Google Drive file changes and Genesis CMS actions. Filter by source (Google / Genesis) or contributor.',
+    'Structural Changes':
+      'CMS-level actions logged by Genesis: article registrations, status changes, category creations, and mappings.',
+    'Contributors':
+      'People who were last to modify at least one registered document, sourced from Drive API lastModifyingUser.',
+    '📁 Drive Explorer':
+      'All files in your connected Google Drive, with their type, owner, and registration status in the CMS.',
+    'Content Health Findings':
+      'Detailed list of health issues. Errors block content access; Warnings affect portal visibility; Info items are for periodic review.',
+  };
+
+  const pop  = document.getElementById('infoPop');
+  let   open = null;
+
+  const close = () => {
+    pop.style.display = 'none';
+    open?.setAttribute('aria-expanded', 'false');
+    open = null;
+  };
+
+  document.querySelectorAll('.stat-lbl, .w-title').forEach(label => {
+    const name = label.textContent.trim();
+    const text = INFO[name];
+    if (!text) return;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'info-btn';
+    btn.textContent = 'i';
+    btn.setAttribute('aria-label', 'About ' + name);
+    btn.setAttribute('aria-expanded', 'false');
+
+    // Let Escape bubble up; swallow everything else so clicks don't dismiss immediately
+    btn.onkeydown = e => { if (e.key !== 'Escape') e.stopPropagation(); };
+
+    btn.onclick = e => {
+      e.stopPropagation();
+      const same = open === btn;
+      close();
+      if (same) return;
+
+      open = btn;
+      btn.setAttribute('aria-expanded', 'true');
+      pop.textContent = text;
+      pop.style.display = 'block';
+
+      // Position below the button, keeping it inside the viewport
+      const r = btn.getBoundingClientRect();
+      const left = Math.max(8, Math.min(r.left - 120, document.documentElement.clientWidth - 268));
+      pop.style.left = left + window.scrollX + 'px';
+      pop.style.top  = (r.bottom + 6 + window.scrollY) + 'px';
+    };
+
+    // Stat cards get the button placed inside the card (absolute top-right via CSS)
+    // Widget titles get the button appended inline
+    (label.closest('.stat-card') || label).appendChild(btn);
+  });
+
+  document.addEventListener('click', close);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+})();
 </script>
 </body>
 </html>
